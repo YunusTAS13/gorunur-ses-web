@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.qrserver.com; connect-src 'self' https://sozluk.gov.tr; base-uri 'none'; form-action 'none'">
+<title>Görünür Ses</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --ink: #1c1c1e; --muted: #5f5f66; --line: #d9d8d3;
+  --accent: #2456c4; --on-accent: #ffffff; --soft: rgba(36, 86, 196, .12); --rec: #c4162a;
+  --fs: 26px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --lh: 1.55;
+}
+html[data-font="verdana"] { --font: Verdana, Geneva, sans-serif; }
+html[data-font="arial"] { --font: Arial, Helvetica, sans-serif; }
+html[data-space="wide"] { --lh: 1.9; }
+[data-theme="dark"] {
+  --bg: #121317; --panel: #1b1c22; --ink: #f0f0f2; --muted: #a3a3ad; --line: #34353d;
+  --accent: #8fb0ff; --on-accent: #0d1020; --soft: rgba(143, 176, 255, .18); --rec: #ff7285;
+}
+[data-theme="sepia"] {
+  --bg: #f1e9d6; --panel: #faf5e8; --ink: #33281a; --muted: #6d5d45; --line: #d6c8a8;
+  --accent: #8a4b1f; --on-accent: #ffffff; --soft: rgba(138, 75, 31, .14); --rec: #b3261e;
+}
+[data-theme="contrast"] {
+  --bg: #000000; --panel: #000000; --ink: #ffffff; --muted: #e0e0e0; --line: #ffffff;
+  --accent: #ffd60a; --on-accent: #000000; --soft: rgba(255, 214, 10, .28); --rec: #ff5252;
+}
+
+[data-theme="mavi-turuncu"] {
+  --bg: #f4f6f8; --panel: #ffffff; --ink: #111111; --muted: #3f4650; --line: #9aa3ad;
+  --accent: #0072b2; --on-accent: #ffffff; --soft: rgba(0, 114, 178, .14); --rec: #d55e00;
+}
+
+[data-theme="siyah-turuncu"] {
+  --bg: #ffffff; --panel: #ffffff; --ink: #000000; --muted: #333333; --line: #000000;
+  --accent: #000000; --on-accent: #ffffff; --soft: rgba(0, 0, 0, .12); --rec: #e69f00;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; flex-direction: column;
+}
+main, footer { width: 100%; max-width: 880px; margin: 0 auto; padding: 0 20px; }
+
+header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+  gap: 14px 20px; padding-top: 22px;
+}
+h1 { margin: 0; font-size: 22px; font-weight: 700; }
+.tagline { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+select, .btn, .seg button {
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+}
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; background: transparent; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button:disabled { opacity: .35; cursor: default; }
+button:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#status { min-height: 24px; margin: 16px 0 10px; color: var(--muted); font-size: 15px; }
+#status.live { color: var(--rec); font-weight: 600; }
+
+#board {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px 20px; margin-bottom: 12px;
+}
+#board[hidden] { display: none; }
+#board p { margin: 0; color: var(--muted); font-size: 15px; }
+.code { margin: 4px 0 0; font-size: 40px; font-weight: 700; letter-spacing: .12em; }
+#qr { width: 150px; height: 150px; border-radius: 8px; background: #fff; }
+
+#text {
+  min-height: 280px; max-height: 58vh; overflow-y: auto; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 14px; padding: 24px 26px;
+  font-family: var(--font);
+  font-size: var(--fs); line-height: var(--lh); overflow-wrap: anywhere;
+}
+.hint { margin: 0; color: var(--muted); font-size: 18px; }
+#interim { color: var(--muted); }
+.w { cursor: pointer; border-radius: 4px; padding: 0 2px; }
+.w:hover, .w:focus-visible { background: var(--soft); outline: none; }
+.w.active { background: var(--accent); color: var(--on-accent); }
+#text input.edit {
+  font: inherit; font-size: inherit; color: var(--ink); background: var(--bg);
+  border: 2px solid var(--accent); border-radius: 6px; padding: 0 6px; width: 8em;
+}
+
+footer {
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  padding-top: 22px; padding-bottom: calc(22px + env(safe-area-inset-bottom));
+}
+#micBox { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#micBox[hidden] { display: none; }
+#mic {
+  width: 92px; height: 92px; border: none; border-radius: 50%; padding: 0;
+  background: var(--accent); color: var(--on-accent); display: grid; place-items: center; cursor: pointer;
+}
+#mic.on { background: var(--rec); color: #fff; }
+#mic:disabled { opacity: .35; cursor: default; }
+#mic svg { width: 34px; height: 34px; }
+#mic .stop-icon { display: none; }
+#mic.on .stop-icon { display: inline; }
+#mic.on .mic-icon { display: none; }
+#micLabel { font-size: 15px; color: var(--muted); }
+.tools { display: flex; gap: 10px; }
+
+dialog {
+  border: none; border-radius: 16px; background: var(--panel); color: var(--ink);
+  padding: 24px; width: min(440px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0, 0, 0, .3);
+}
+dialog::backdrop { background: rgba(0, 0, 0, .55); }
+dialog h2 { margin: 0 0 14px; font-size: 20px; }
+.choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;
+  text-align: left; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer;
+}
+.choice strong { font-size: 17px; }
+.choice span { color: var(--muted); font-size: 14px; }
+dialog label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+dialog input {
+  font: inherit; font-size: 24px; letter-spacing: .15em; text-transform: uppercase; width: 100%;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink);
+}
+.row { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.msg { min-height: 22px; margin: 10px 0 0; color: var(--rec); font-size: 14px; }
+
+#pop {
+  position: fixed; z-index: 10; width: min(340px, calc(100vw - 16px)); background: var(--panel);
+  color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+  font-size: 17px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+}
+#pop[hidden] { display: none; }
+#pop h2 { margin: 0 24px 8px 0; font-size: 20px; color: var(--accent); }
+#pop ol { margin: 0; padding-left: 22px; }
+#pop li { margin-bottom: 6px; }
+#pop p { margin: 0; }
+#pop .note { margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+#pop a { color: var(--accent); }
+#pop .close { position: absolute; top: 8px; right: 10px; border: none; background: none; color: var(--muted); font-size: 22px; cursor: pointer; padding: 4px 8px; }
+#pop small { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
+
+#toast {
+  position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); background: var(--ink);
+  color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 15px;
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <div>
+      <h1>Görünür Ses</h1>
+      <p class="tagline" id="modeLabel">Konuşmayı anında okuyun</p>
+    </div>
+    <div class="controls">
+      <label class="pick">Tema
+        <select id="theme">
+          <option value="light">Açık</option>
+          <option value="dark">Koyu</option>
+          <option value="sepia">Krem</option>
+          <option value="contrast">Sarı-siyah kontrast</option>
+          <option value="mavi-turuncu">Renk körü: mavi-turuncu</option>
+          <option value="siyah-turuncu">Renk körü: siyah-turuncu</option>
+        </select>
+      </label>
+      <label class="pick">Yazı
+        <select id="font">
+          <option value="system">Sistem</option>
+          <option value="verdana">Verdana</option>
+          <option value="arial">Arial</option>
+        </select>
+      </label>
+      <label class="pick">Satır
+        <select id="space">
+          <option value="normal">Normal</option>
+          <option value="wide">Geniş</option>
+        </select>
+      </label>
+      <div class="seg" role="group" aria-label="Yazı boyutu">
+        <button type="button" id="smaller" aria-label="Yazıyı küçült">A−</button>
+        <button type="button" id="bigger" aria-label="Yazıyı büyüt">A+</button>
+      </div>
+      <button class="btn" type="button" id="switchRole">Değiştir</button>
+    </div>
+  </header>
+
+  <p id="status" role="status"></p>
+
+  <section id="board" hidden>
+    <div>
+      <p>Telefonla bu kodu okutun ya da adresi açın:</p>
+      <p class="code" id="roomCode">------</p>
+    </div>
+    <img id="qr" alt="Oda QR kodu">
+  </section>
+
+  <section id="text">
+    <p class="hint" id="hint">Konuşulanlar burada yazı olarak görünür. Bir kelimeye dokunursanız anlamı açılır.</p>
+    <span id="final"></span><span id="interim"></span>
+  </section>
+</main>
+
+<footer>
+  <div id="micBox">
+    <button id="mic" type="button" aria-label="Dinlemeyi başlat" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <g class="mic-icon"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></g>
+        <rect class="stop-icon" x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>
+      </svg>
+    </button>
+    <span id="micLabel">Başlat</span>
+  </div>
+  <div class="tools">
+    <button class="btn" id="download" type="button">İndir</button>
+    <button class="btn" id="copy" type="button">Kopyala</button>
+    <button class="btn" id="clear" type="button">Temizle</button>
+  </div>
+</footer>
+
+<dialog id="dlg">
+  <div id="stepChoose">
+    <h2>Bu cihaz ne olacak?</h2>
+    <button class="choice" id="chooseMic" type="button">
+      <strong>Mikrofon</strong>
+      <span>Telefonda kullanın. Konuşulanlar tahtaya gider.</span>
+    </button>
+    <button class="choice" id="chooseBoard" type="button">
+      <strong>Görüntü</strong>
+      <span>Tahtada kullanın. Telefonlardan gelen yazılar burada görünür.</span>
+    </button>
+  </div>
+  <div id="stepJoin" hidden>
+    <h2>Odaya bağlan</h2>
+    <label for="code">Tahtadaki 6 haneli kod</label>
+    <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <p class="msg" id="joinMsg"></p>
+    <div class="row">
+      <button class="btn" id="back" type="button">Geri</button>
+      <button class="btn primary" id="join" type="button">Bağlan</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="pop" role="dialog" aria-live="polite" hidden>
+  <button class="close" id="popClose" type="button" aria-label="Kapat">×</button>
+  <h2 id="popWord"></h2>
+  <div id="popBody"></div>
+  <small>Anlamlar TDK Güncel Türkçe Sözlük'ten alınır.</small>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  const WORD = /([\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*)/u;
+  const SIZES = [20, 26, 34, 44];
+  const THEMES = ["light", "dark", "sepia", "contrast", "mavi-turuncu", "siyah-turuncu"];
+  const ROOM_API = "/api/room";
+  const IS_LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const CODE_RE = /^[A-Z2-9]{6}$/;
+  const TDK = "https://sozluk.gov.tr/gts?ara=";
+  const ROUTES = [
+    (q) => "/api/tdk?q=" + encodeURIComponent(q),
+    (q) => TDK + encodeURIComponent(q),
+  ];
+  const ERRORS = {
+    "not-allowed": "Mikrofon izni verilmedi. Adres çubuğundan mikrofona izin verin ve sayfayı yenileyin.",
+    "service-not-allowed": "Mikrofon izni verilmedi. Adres çubuğundan mikrofona izin verin ve sayfayı yenileyin.",
+    "audio-capture": "Mikrofon bulunamadı. Mikrofonun takılı olduğunu kontrol edin.",
+    "network": "Ses tanıma servisine ulaşılamadı. İnternet bağlantısını kontrol edin.",
+    "language-not-supported": "Bu tarayıcı Türkçe ses tanımayı desteklemiyor.",
+  };
+
+  const el = {
+    theme: $("theme"), font: $("font"), space: $("space"),
+    smaller: $("smaller"), bigger: $("bigger"), switchRole: $("switchRole"),
+    modeLabel: $("modeLabel"), status: $("status"), board: $("board"), roomCode: $("roomCode"), qr: $("qr"),
+    text: $("text"), hint: $("hint"), final: $("final"), interim: $("interim"),
+    micBox: $("micBox"), mic: $("mic"), micLabel: $("micLabel"), copy: $("copy"), clear: $("clear"), download: $("download"),
+    dlg: $("dlg"), stepChoose: $("stepChoose"), stepJoin: $("stepJoin"),
+    chooseMic: $("chooseMic"), chooseBoard: $("chooseBoard"), code: $("code"),
+    joinMsg: $("joinMsg"), back: $("back"), join: $("join"),
+    pop: $("pop"), popWord: $("popWord"), popBody: $("popBody"), popClose: $("popClose"), toast: $("toast"),
+  };
+
+  let done = "";
+  let interim = "";
+  let mode = null;
+  let roomCode = "";
+  let listening = false;
+  let rec = null;
+  let watchdog = null;
+  let sticky = false;
+  let sizeIdx = 1;
+  let lastTs = 0;
+  let pollTimer = null;
+  let pushChain = Promise.resolve();
+  let activeWord = null;
+  let reqId = 0;
+  const cache = new Map();
+
+
+  function setTheme(name) {
+    if (!THEMES.includes(name)) name = "light";
+    document.documentElement.dataset.theme = name;
+    el.theme.value = name;
+    try { localStorage.setItem("gorunur-ses-tema", name); } catch (_) {}
+  }
+  el.theme.addEventListener("change", () => setTheme(el.theme.value));
+
+  function applySize() {
+    document.documentElement.style.setProperty("--fs", SIZES[sizeIdx] + "px");
+    el.smaller.disabled = sizeIdx === 0;
+    el.bigger.disabled = sizeIdx === SIZES.length - 1;
+  }
+  el.smaller.onclick = () => { sizeIdx--; applySize(); };
+  el.bigger.onclick = () => { sizeIdx++; applySize(); };
+
+
+  function setLook(attr, value) {
+    document.documentElement.dataset[attr] = value;
+    try { localStorage.setItem("gs-" + attr, value); } catch (_) {}
+  }
+  el.font.addEventListener("change", () => setLook("font", el.font.value));
+  el.space.addEventListener("change", () => setLook("space", el.space.value));
+
+
+  function status(msg, live = false) {
+    el.status.textContent = msg;
+    el.status.classList.toggle("live", live);
+  }
+
+  function toast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.toast.classList.remove("show"), 1800);
+  }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  let wakeLock = null;
+  async function keepAwake() {
+    if (!("wakeLock" in navigator)) return;
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } catch (_) {}
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !wakeLock && (mode === "board" || listening)) keepAwake();
+  });
+
+
+  function appendText(node, text) {
+    text.split(WORD).forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 1) {
+        const span = document.createElement("span");
+        span.className = "w";
+        span.tabIndex = 0;
+        span.dataset.w = part;
+        span.textContent = part;
+        node.appendChild(span);
+      } else {
+        node.appendChild(document.createTextNode(part));
+      }
+    });
+  }
+
+  function renderInterim() {
+    el.interim.textContent = (done && interim ? " " : "") + interim;
+    el.hint.hidden = !(done || interim);
+    el.text.scrollTop = el.text.scrollHeight;
+  }
+
+  function addFinal(t) {
+    t = t.trim();
+    if (!t) return;
+    const sep = done ? " " : "";
+    done += sep + t;
+    appendText(el.final, sep + t);
+    renderInterim();
+  }
+
+
+  function makeRec() {
+    const r = new Rec();
+    r.lang = "tr-TR";
+    r.continuous = true;
+    r.interimResults = true;
+
+    r.onstart = () => status("Tarayıcı dinliyor, konuşun…", true);
+    r.onaudiostart = () => {
+      clearTimeout(watchdog);
+      status("Mikrofondan ses geliyor, konuşun…", true);
+    };
+    r.onspeechstart = () => status("Konuşma algılandı…", true);
+
+    r.onresult = (e) => {
+      let pending = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) {
+          interim = "";
+          pending = "";
+          const text = res[0].transcript.trim();
+          addFinal(text);
+          if (mode === "mic" && text) queuePush(text);
+        } else {
+          pending += res[0].transcript;
+        }
+      }
+      interim = pending;
+      renderInterim();
+    };
+
+    r.onerror = (e) => {
+      clearTimeout(watchdog);
+      if (ERRORS[e.error]) stop(ERRORS[e.error]);
+      else if (e.error === "no-speech") {
+        if (!sticky) status("Ses algılanmadı. Yüksek sesle konuşun.", true);
+      } else if (e.error !== "aborted") {
+        stop("Hata: " + e.error);
+      }
+    };
+
+    r.onend = () => {
+      interim = "";
+      renderInterim();
+      if (!listening) return;
+      setTimeout(() => {
+        if (!listening) return;
+        try {
+          r.start();
+        } catch (_) {
+          stop("Dinleme durdu. Devam etmek için mikrofona dokunun.");
+        }
+      }, 250);
+    };
+    return r;
+  }
+
+  function setMicState(on) {
+    el.mic.classList.toggle("on", on);
+    el.mic.setAttribute("aria-pressed", String(on));
+    el.mic.setAttribute("aria-label", on ? "Dinlemeyi durdur" : "Dinlemeyi başlat");
+    el.micLabel.textContent = on ? "Durdur" : "Başlat";
+  }
+
+  function stop(msg) {
+    listening = false;
+    clearTimeout(watchdog);
+    try { rec && rec.stop(); } catch (_) {}
+    setMicState(false);
+    if (msg) {
+      sticky = true;
+      status(msg);
+    } else if (!sticky) {
+      status(done ? "Durduruldu. Devam etmek için mikrofona dokunun." : "Başlamak için mikrofona dokunun.");
+    }
+  }
+
+  el.mic.onclick = () => {
+    if (!Rec) return;
+    closePop();
+    if (listening) {
+      stop();
+      return;
+    }
+    listening = true;
+    sticky = false;
+    setMicState(true);
+    keepAwake();
+    status("Mikrofon açılıyor… izin penceresi çıkarsa onaylayın.", true);
+    rec = rec || makeRec();
+    try { rec.start(); } catch (_) {}
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      stop("Bu tarayıcı canlı ses tanımayı başlatamadı. Chrome veya Edge ile açın.");
+    }, 15000);
+  };
+
+
+  const NOT_FOUND = new Error("oda bulunamadı");
+  const localKey = (code) => "gs-local-room:" + code;
+
+  function localRoom(code) {
+    try { return JSON.parse(localStorage.getItem(localKey(code)) || "null"); } catch (_) { return null; }
+  }
+  function saveLocalRoom(code, room) {
+    localStorage.setItem(localKey(code), JSON.stringify(room));
+  }
+  function randomCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % alphabet.length]).join("");
+  }
+
+  async function roomCreate() {
+    if (IS_LOCAL) {
+      const code = randomCode();
+      saveLocalRoom(code, { createdAt: Date.now(), items: [] });
+      return code;
+    }
+    const res = await fetch(`${ROOM_API}?action=new`, { method: "POST" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return (await res.json()).code;
+  }
+
+  async function roomCheck(code) {
+    if (IS_LOCAL) {
+      if (!localRoom(code)) throw NOT_FOUND;
+      return;
+    }
+    const res = await fetch(`${ROOM_API}?action=check&code=${code}`);
+    if (res.status === 404) throw NOT_FOUND;
+    if (!res.ok) throw new Error("HTTP " + res.status);
+  }
+
+  async function roomPush(code, text) {
+    if (IS_LOCAL) {
+      const room = localRoom(code);
+      if (!room) throw NOT_FOUND;
+      const last = room.items.length ? room.items[room.items.length - 1].ts : 0;
+      room.items.push({ ts: Math.max(Date.now(), last + 1), text });
+      room.items = room.items.slice(-200);
+      saveLocalRoom(code, room);
+      return;
+    }
+    const res = await fetch(`${ROOM_API}?action=push&code=${code}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+  }
+
+  async function roomPull(code, after) {
+    if (IS_LOCAL) {
+      const room = localRoom(code);
+      if (!room) throw NOT_FOUND;
+      return room.items.filter((i) => i.ts > after).slice(0, 100);
+    }
+    const res = await fetch(`${ROOM_API}?action=pull&code=${code}&after=${after}`);
+    if (res.status === 404) throw NOT_FOUND;
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return (await res.json()).items;
+  }
+
+
+  let outbox = [];
+  let flushing = false;
+
+  function queuePush(text) {
+    outbox.push(text);
+    flushOutbox();
+  }
+
+  async function flushOutbox() {
+    if (flushing) return;
+    flushing = true;
+    while (outbox.length) {
+      try {
+        await roomPush(roomCode, outbox[0]);
+        outbox.shift();
+      } catch (e) {
+        if (e === NOT_FOUND) {
+          outbox = [];
+          status("Oda bulunamadı. Tahtadaki kodu kontrol edin.");
+          break;
+        }
+        status(`Bağlantı yok. ${outbox.length} cümle bekliyor, yeniden deneniyor…`);
+        await sleep(2000);
+      }
+    }
+    flushing = false;
+  }
+
+
+  async function pollBoard() {
+    if (mode !== "board") return;
+    try {
+      const items = await roomPull(roomCode, lastTs);
+      for (const item of items) {
+        lastTs = Math.max(lastTs, item.ts);
+        addFinal(item.text);
+      }
+      if (items.length) status("Yazılar geliyor.", true);
+      pollTimer = setTimeout(pollBoard, 900);
+    } catch (e) {
+      if (e === NOT_FOUND) {
+        status("Oda kapandı ya da bulunamadı. Yeni bir oda için Değiştir'e basın.");
+        return;
+      }
+      status("Bağlantı kesildi, yeniden deneniyor…");
+      pollTimer = setTimeout(pollBoard, 2000);
+    }
+  }
+
+
+  function showStep(join) {
+    el.stepChoose.hidden = join;
+    el.stepJoin.hidden = !join;
+    el.joinMsg.textContent = "";
+  }
+
+  function resetSession() {
+    outbox = [];
+    listening = false;
+    clearTimeout(watchdog);
+    clearTimeout(pollTimer);
+    try { rec && rec.stop(); } catch (_) {}
+    setMicState(false);
+    mode = null;
+    roomCode = "";
+    lastTs = 0;
+    done = "";
+    interim = "";
+    el.final.textContent = "";
+    el.board.hidden = true;
+    el.micBox.hidden = false;
+    closePop();
+    renderInterim();
+  }
+
+  function openRoleDialog(preCode) {
+    resetSession();
+    el.modeLabel.textContent = "Konuşmayı anında okuyun";
+    showStep(Boolean(preCode));
+    if (preCode) el.code.value = preCode;
+    if (!el.dlg.open) el.dlg.showModal();
+  }
+
+  el.dlg.addEventListener("cancel", (e) => {
+    if (!mode) e.preventDefault();
+  });
+
+  el.switchRole.onclick = () => openRoleDialog("");
+
+  el.chooseMic.onclick = () => showStep(true);
+  el.back.onclick = () => showStep(false);
+
+  el.code.addEventListener("input", () => {
+    el.code.value = el.code.value.toUpperCase().replace(/[^A-Z2-9]/g, "");
+  });
+
+  el.join.onclick = async () => {
+    const code = el.code.value.trim();
+    if (!CODE_RE.test(code)) {
+      el.joinMsg.textContent = "Kod 6 karakter olmalı.";
+      return;
+    }
+    el.joinMsg.textContent = "Bağlanılıyor…";
+    try {
+      await roomCheck(code);
+    } catch (e) {
+      el.joinMsg.textContent = e === NOT_FOUND
+        ? "Bu kodla bir oda bulunamadı."
+        : "Odaya bağlanılamadı. Bağlantıyı kontrol edin.";
+      return;
+    }
+    startMic(code);
+  };
+  el.code.addEventListener("keydown", (e) => { if (e.key === "Enter") el.join.click(); });
+
+  function startMic(code) {
+    resetSession();
+    mode = "mic";
+    roomCode = code;
+    el.dlg.close();
+    el.modeLabel.textContent = `Mikrofon · oda ${code}`;
+    el.micBox.hidden = false;
+    el.mic.disabled = !Rec;
+    if (!Rec) status("Bu tarayıcı canlı ses tanımayı desteklemiyor. Chrome, Edge veya Safari ile açın.");
+    else status("Başlamak için mikrofona dokunun.");
+  }
+
+  async function startBoard() {
+    resetSession();
+    el.joinMsg.textContent = "";
+    let code = "";
+    try {
+      code = await roomCreate();
+    } catch (_) {
+      el.dlg.close();
+      status("Tahta odası oluşturulamadı. Yayında Netlify bağlantısını, yerelde tarayıcı depolamasını kontrol edin.");
+      return;
+    }
+    mode = "board";
+    roomCode = code;
+    keepAwake();
+    el.dlg.close();
+    el.modeLabel.textContent = "Görüntü · tahta";
+    el.roomCode.textContent = code;
+    const join = `${location.origin}${location.pathname}?room=${code}`;
+    el.qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=8&data=" + encodeURIComponent(join);
+    el.board.hidden = false;
+    el.micBox.hidden = true;
+    if (IS_LOCAL) {
+      status("Yerelde QR kodu telefondan açılmaz (adres localhost). Test için ikinci sekmeyi kullanın ya da kodu elle girin.");
+    } else {
+      status("Telefonlardan gelen yazılar burada görünecek.");
+    }
+    pollBoard();
+  }
+
+  el.chooseBoard.onclick = startBoard;
+
+
+  el.copy.onclick = async () => {
+    const all = [done, interim].filter(Boolean).join(" ").trim();
+    if (!all) return toast("Kopyalanacak metin yok");
+    try {
+      await navigator.clipboard.writeText(all);
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = all;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    toast("Kopyalandı");
+  };
+
+  el.download.onclick = () => {
+    const all = [done, interim].filter(Boolean).join(" ").trim();
+    if (!all) return toast("İndirilecek metin yok");
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    const blob = new Blob([all + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gorunur-ses-${stamp}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  el.clear.onclick = () => {
+    done = "";
+    interim = "";
+    el.final.textContent = "";
+    closePop();
+    renderInterim();
+    toast("Ekran temizlendi");
+  };
+
+
+  async function getJson(url) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 7000);
+    try {
+      const res = await fetch(url, { signal: ctl.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function queryTdk(q) {
+    let lastError = null;
+    for (const route of ROUTES) {
+      try {
+        return await getJson(route(q));
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError;
+  }
+
+  function plainText(html) {
+    return new DOMParser().parseFromString(String(html), "text/html").body.textContent.trim();
+  }
+
+  const SUFFIXES = [
+    "ların", "lerin", "ları", "leri", "lar", "ler", "ımız", "imiz", "umuz", "ümüz", "ınız", "iniz", "unuz", "ünüz",
+    "ndan", "nden", "ndaki", "nın", "nin", "nun", "nün", "dan", "den", "tan", "ten", "daki", "deki", "taki", "teki",
+    "lık", "lik", "luk", "lük", "dır", "dir", "dur", "dür", "tır", "tir", "tur", "tür", "sın", "sin", "sun", "sün",
+    "ım", "im", "um", "üm", "ın", "in", "un", "ün", "da", "de", "ta", "te", "ya", "ye", "ma", "me", "mak", "mek",
+    "lı", "li", "lu", "lü", "cı", "ci", "cu", "cü", "sı", "si", "su", "sü", "ki",
+    "nı", "ni", "nu", "nü", "yı", "yi", "yu", "yü", "ı", "i", "u", "ü", "a", "e",
+  ].sort((a, b) => b.length - a.length);
+  const SOFTEN = { b: "p", c: "ç", d: "t", "ğ": "k" };
+  const VERB_ENDINGS = ["mak", "mek"];
+
+  function candidates(word) {
+    const out = [word];
+    const seen = new Set(out);
+    const add = (c) => {
+      if (c.length >= 2 && !seen.has(c)) {
+        seen.add(c);
+        out.push(c);
+      }
+    };
+    const apostrophe = word.split(/['’]/)[0];
+    if (apostrophe !== word) add(apostrophe);
+
+    const first = [];
+    for (const suf of SUFFIXES) {
+      if (word.length - suf.length >= 2 && word.endsWith(suf)) first.push(word.slice(0, -suf.length));
+    }
+    first.forEach(add);
+
+    [...out].forEach((r) => {
+      const last = r.slice(-1);
+      if (SOFTEN[last]) add(r.slice(0, -1) + SOFTEN[last]);
+    });
+
+    first.forEach((r) => {
+      for (const suf of SUFFIXES) {
+        if (r.length - suf.length >= 2 && r.endsWith(suf)) add(r.slice(0, -suf.length));
+      }
+    });
+
+    const verbBase = [word, ...first];
+    for (const base of verbBase) {
+      for (const end of VERB_ENDINGS) add(base + end);
+    }
+    return out.slice(0, 12);
+  }
+
+  function parseEntries(data) {
+    const items = [];
+    let title = "";
+    if (Array.isArray(data)) {
+      for (const entry of data) {
+        title = title || entry.madde || "";
+        for (const a of entry.anlamlarListe || []) {
+          if (a && a.anlam) items.push(plainText(a.anlam));
+        }
+      }
+    }
+    return { title, items };
+  }
+
+  async function lookup(word) {
+    const key = word.toLocaleLowerCase("tr-TR");
+    if (cache.has(key)) return cache.get(key);
+
+    const list = candidates(key);
+    const results = await Promise.all(
+      list.map((q) => queryTdk(q).then((data) => ({ q, data }), () => ({ q, failed: true })))
+    );
+    if (results.every((r) => r.failed)) return { error: true };
+
+    for (const r of results) {
+      if (r.failed) continue;
+      const parsed = parseEntries(r.data);
+      if (parsed.items.length) {
+        const found = { title: parsed.title || r.q, meanings: parsed.items.slice(0, 5), query: key };
+        cache.set(key, found);
+        return found;
+      }
+    }
+    const missing = { notFound: true };
+    cache.set(key, missing);
+    return missing;
+  }
+
+
+  function setBody(node) {
+    el.popBody.replaceChildren(node);
+  }
+
+  function paragraph(text) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    return p;
+  }
+
+  function showMeanings(items, searchedAs) {
+    const frag = document.createDocumentFragment();
+    if (searchedAs) {
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = "“" + searchedAs + "” sözcüğünün kökü için gösteriliyor.";
+      frag.appendChild(note);
+    }
+    const ol = document.createElement("ol");
+    for (const t of items) {
+      const li = document.createElement("li");
+      li.textContent = t;
+      ol.appendChild(li);
+    }
+    frag.appendChild(ol);
+    setBody(frag);
+  }
+
+  function showFallback(word) {
+    const p = document.createElement("p");
+    p.append("Anlam şu an alınamadı. ");
+    const a = document.createElement("a");
+    a.href = "https://sozluk.gov.tr/?kelime=" + encodeURIComponent(word);
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "TDK'da aç";
+    p.append(a);
+    setBody(p);
+  }
+
+  function placePop() {
+    if (!activeWord || el.pop.hidden) return;
+    const r = activeWord.getBoundingClientRect();
+    const w = el.pop.offsetWidth;
+    const h = el.pop.offsetHeight;
+    let top = r.top - h - 12;
+    if (top < 8) top = r.bottom + 12;
+    const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 8), window.innerWidth - w - 8);
+    el.pop.style.top = top + "px";
+    el.pop.style.left = left + "px";
+  }
+
+  async function openWord(node) {
+    if (activeWord) activeWord.classList.remove("active");
+    activeWord = node;
+    node.classList.add("active");
+
+    const word = node.dataset.w;
+    el.popWord.textContent = word;
+    setBody(paragraph("Aranıyor…"));
+    el.pop.hidden = false;
+    placePop();
+
+    const id = ++reqId;
+    const result = await lookup(word);
+    if (id !== reqId) return;
+
+    if (result.error) showFallback(word);
+    else if (result.notFound) setBody(paragraph("Bu kelime TDK'da bulunamadı."));
+    else {
+      el.popWord.textContent = result.title;
+      const searchedAs = result.title.toLocaleLowerCase("tr-TR") !== result.query ? word : null;
+      showMeanings(result.meanings, searchedAs);
+    }
+    placePop();
+  }
+
+  function closePop() {
+    el.pop.hidden = true;
+    if (activeWord) activeWord.classList.remove("active");
+    activeWord = null;
+    reqId++;
+  }
+
+  el.final.addEventListener("click", (e) => {
+    const w = e.target.closest(".w");
+    if (w) openWord(w);
+  });
+  el.final.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.classList && e.target.classList.contains("w")) openWord(e.target);
+  });
+  el.popClose.onclick = closePop;
+
+  function editWord(span) {
+    closePop();
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "edit";
+    input.value = span.dataset.w;
+    input.maxLength = 60;
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const finish = (save) => {
+      if (finished) return;
+      finished = true;
+      const value = input.value.trim();
+      const frag = document.createDocumentFragment();
+      appendText(frag, save && value ? value : span.dataset.w);
+      input.replaceWith(frag);
+      done = el.final.textContent;
+      renderInterim();
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") finish(true);
+      if (e.key === "Escape") finish(false);
+    });
+    input.addEventListener("blur", () => finish(true));
+  }
+
+  el.final.addEventListener("dblclick", (e) => {
+    const w = e.target.closest(".w");
+    if (w) editWord(w);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== " " || el.dlg.open || mode === "board" || el.mic.disabled) return;
+    if (e.target.closest("button, input, select, textarea, a")) return;
+    if (e.target.classList && e.target.classList.contains("w")) return;
+    e.preventDefault();
+    el.mic.click();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
+  document.addEventListener("click", (e) => {
+    if (!el.pop.hidden && !el.pop.contains(e.target) && !e.target.closest(".w")) closePop();
+  });
+  el.text.addEventListener("scroll", placePop, { passive: true });
+  window.addEventListener("resize", placePop);
+
+
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem("gorunur-ses-tema"); } catch (_) {}
+  setTheme(savedTheme || "light");
+
+  function savedLook(attr, fallback) {
+    try { return localStorage.getItem("gs-" + attr) || fallback; } catch (_) { return fallback; }
+  }
+  const font = savedLook("font", "system");
+  const space = savedLook("space", "normal");
+  el.font.value = font;
+  el.space.value = space;
+  setLook("font", font);
+  setLook("space", space);
+  applySize();
+  renderInterim();
+
+  const params = new URLSearchParams(location.search);
+  const preRoom = (params.get("room") || "").toUpperCase();
+  openRoleDialog(CODE_RE.test(preRoom) ? preRoom : "");
+})();
+</script>
+</body>
+</html>
