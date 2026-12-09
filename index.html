@@ -177,6 +177,16 @@ dialog input {
           <option value="siyah-turuncu">Renk körü: siyah-turuncu</option>
         </select>
       </label>
+      <label class="pick">Dil
+        <select id="lang">
+          <option value="tr-TR">Türkçe</option>
+          <option value="en-US">English</option>
+          <option value="de-DE">Deutsch</option>
+        </select>
+      </label>
+      <label class="pick">
+        <input type="checkbox" id="mathMode"> Matematik
+      </label>
       <label class="pick">Yazı
         <select id="font">
           <option value="system">Sistem</option>
@@ -289,7 +299,7 @@ dialog input {
   };
 
   const el = {
-    theme: $("theme"), font: $("font"), space: $("space"),
+    theme: $("theme"), font: $("font"), space: $("space"), lang: $("lang"), mathMode: $("mathMode"),
     smaller: $("smaller"), bigger: $("bigger"), switchRole: $("switchRole"),
     modeLabel: $("modeLabel"), status: $("status"), board: $("board"), roomCode: $("roomCode"), qr: $("qr"),
     text: $("text"), hint: $("hint"), final: $("final"), interim: $("interim"),
@@ -314,6 +324,10 @@ dialog input {
   let pushChain = Promise.resolve();
   let activeWord = null;
   let reqId = 0;
+  let liveTimer = null;
+  let lastLiveAt = 0;
+  let liveText = "";
+  const pid = Math.random().toString(36).slice(2, 10);
   const cache = new Map();
 
 
@@ -386,8 +400,9 @@ dialog input {
   }
 
   function renderInterim() {
-    el.interim.textContent = (done && interim ? " " : "") + interim;
-    el.hint.hidden = !(done || interim);
+    const shown = mode === "board" ? liveText : interim;
+    el.interim.textContent = (done && shown ? " " : "") + shown;
+    el.hint.hidden = !(done || shown);
     el.text.scrollTop = el.text.scrollHeight;
   }
 
@@ -401,9 +416,43 @@ dialog input {
   }
 
 
+  const MATH_RULES = [
+    [/(?<![\p{L}\p{N}])(?:karekök|kök)\s+(?:içinde\s+)?(\d+(?:[.,]\d+)?|[a-zA-Z](?![\p{L}\p{N}]))/giu, "√$1"],
+    [/(?<![\p{L}\p{N}])artı(?![\p{L}\p{N}])/giu, "+"],
+    [/(?<![\p{L}\p{N}])eksi(?![\p{L}\p{N}])/giu, "−"],
+    [/(?<![\p{L}\p{N}])çarpı(?![\p{L}\p{N}])/giu, "×"],
+    [/(?<![\p{L}\p{N}])(?:bölü|bölünü)(?![\p{L}\p{N}])/giu, "÷"],
+    [/(?<![\p{L}\p{N}])eşittir(?![\p{L}\p{N}])/giu, "="],
+    [/(?<![\p{L}\p{N}])pi(?![\p{L}\p{N}])/giu, "π"],
+    [/(\d|[a-zA-Z])\s+(?:üzeri|üssü|kuvveti)\s+(\d+)/giu, "$1^$2"],
+    [/(\d+)\s+kare(?![\p{L}\p{N}])/giu, "$1²"],
+    [/(?<![\p{L}\p{N}])yüzde\s+(\d+)/giu, "%$1"],
+  ];
+
+  function mathify(text) {
+    if (!el.mathMode.checked) return text;
+    let out = text;
+    for (const [pattern, replacement] of MATH_RULES) {
+      out = out.replace(pattern, replacement);
+    }
+    return out;
+  }
+
+  function sendLive(text, immediate) {
+    if (!roomCode) return;
+    clearTimeout(liveTimer);
+    const send = () => {
+      lastLiveAt = Date.now();
+      roomLive(roomCode, text).catch(() => {});
+    };
+    const wait = immediate ? 0 : 350 - (Date.now() - lastLiveAt);
+    if (wait <= 0) send();
+    else liveTimer = setTimeout(send, wait);
+  }
+
   function makeRec() {
     const r = new Rec();
-    r.lang = "tr-TR";
+    r.lang = el.lang.value;
     r.continuous = true;
     r.interimResults = true;
 
@@ -421,15 +470,17 @@ dialog input {
         if (res.isFinal) {
           interim = "";
           pending = "";
-          const text = res[0].transcript.trim();
+          const text = mathify(res[0].transcript.trim());
           addFinal(text);
           if (mode === "mic" && text) queuePush(text);
+          if (mode === "mic") sendLive("", true);
         } else {
           pending += res[0].transcript;
         }
       }
-      interim = pending;
+      interim = mathify(pending);
       renderInterim();
+      if (mode === "mic") sendLive(interim, false);
     };
 
     r.onerror = (e) => {
@@ -467,6 +518,7 @@ dialog input {
 
   function stop(msg) {
     listening = false;
+    if (mode === "mic") sendLive("", true);
     clearTimeout(watchdog);
     try { rec && rec.stop(); } catch (_) {}
     setMicState(false);
@@ -499,6 +551,17 @@ dialog input {
   };
 
 
+  let useServer = false;
+  const serverReady = (async () => {
+    try {
+      const res = await fetch(ROOM_API + "?action=check&code=AAAAAA");
+      const data = await res.json();
+      useServer = Boolean(data) && data.error === "Oda bulunamadı";
+    } catch (_) {
+      useServer = !IS_LOCAL;
+    }
+  })();
+
   const NOT_FOUND = new Error("oda bulunamadı");
   const localKey = (code) => "gs-local-room:" + code;
 
@@ -514,7 +577,8 @@ dialog input {
   }
 
   async function roomCreate() {
-    if (IS_LOCAL) {
+    await serverReady;
+    if (!useServer) {
       const code = randomCode();
       saveLocalRoom(code, { createdAt: Date.now(), items: [] });
       return code;
@@ -525,7 +589,8 @@ dialog input {
   }
 
   async function roomCheck(code) {
-    if (IS_LOCAL) {
+    await serverReady;
+    if (!useServer) {
       if (!localRoom(code)) throw NOT_FOUND;
       return;
     }
@@ -535,7 +600,8 @@ dialog input {
   }
 
   async function roomPush(code, text) {
-    if (IS_LOCAL) {
+    await serverReady;
+    if (!useServer) {
       const room = localRoom(code);
       if (!room) throw NOT_FOUND;
       const last = room.items.length ? room.items[room.items.length - 1].ts : 0;
@@ -552,16 +618,40 @@ dialog input {
     if (!res.ok) throw new Error("HTTP " + res.status);
   }
 
-  async function roomPull(code, after) {
-    if (IS_LOCAL) {
+  async function roomLive(code, text) {
+    await serverReady;
+    if (!useServer) {
       const room = localRoom(code);
       if (!room) throw NOT_FOUND;
-      return room.items.filter((i) => i.ts > after).slice(0, 100);
+      room.live = room.live || {};
+      room.live[pid] = { ts: Date.now(), text: text };
+      saveLocalRoom(code, room);
+      return;
+    }
+    const res = await fetch(`${ROOM_API}?action=live&code=${code}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pid: pid, text: text }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+  }
+
+  async function roomPull(code, after) {
+    await serverReady;
+    if (!useServer) {
+      const room = localRoom(code);
+      if (!room) throw NOT_FOUND;
+      const now = Date.now();
+      const items = room.items.filter((i) => i.ts > after).slice(0, 100);
+      const live = Object.entries(room.live || {})
+        .filter(([, entry]) => entry.text && now - entry.ts < 20000)
+        .map(([id, entry]) => ({ pid: id, text: entry.text }));
+      return { items: items, live: live };
     }
     const res = await fetch(`${ROOM_API}?action=pull&code=${code}&after=${after}`);
     if (res.status === 404) throw NOT_FOUND;
     if (!res.ok) throw new Error("HTTP " + res.status);
-    return (await res.json()).items;
+    return await res.json();
   }
 
 
@@ -594,16 +684,22 @@ dialog input {
   }
 
 
+  function renderLive(list) {
+    liveText = list.map((x) => x.text).join(" ");
+    renderInterim();
+  }
+
   async function pollBoard() {
     if (mode !== "board") return;
     try {
-      const items = await roomPull(roomCode, lastTs);
-      for (const item of items) {
+      const data = await roomPull(roomCode, lastTs);
+      for (const item of data.items) {
         lastTs = Math.max(lastTs, item.ts);
         addFinal(item.text);
       }
-      if (items.length) status("Yazılar geliyor.", true);
-      pollTimer = setTimeout(pollBoard, 900);
+      renderLive(data.live || []);
+      if (data.items.length) status("Yazılar geliyor.", true);
+      pollTimer = setTimeout(pollBoard, 500);
     } catch (e) {
       if (e === NOT_FOUND) {
         status("Oda kapandı ya da bulunamadı. Yeni bir oda için Değiştir'e basın.");
@@ -623,6 +719,8 @@ dialog input {
 
   function resetSession() {
     outbox = [];
+    clearTimeout(liveTimer);
+    liveText = "";
     listening = false;
     clearTimeout(watchdog);
     clearTimeout(pollTimer);
@@ -947,7 +1045,11 @@ dialog input {
     if (id !== reqId) return;
 
     if (result.error) showFallback(word);
-    else if (result.notFound) setBody(paragraph("Bu kelime TDK'da bulunamadı."));
+    else if (result.notFound) {
+      setBody(paragraph(el.lang.value === "tr-TR"
+        ? "Bu kelime TDK'da bulunamadı."
+        : "Anlam sözlüğü yalnızca Türkçe kelimeler için çalışır."));
+    }
     else {
       el.popWord.textContent = result.title;
       const searchedAs = result.title.toLocaleLowerCase("tr-TR") !== result.query ? word : null;
@@ -1024,6 +1126,23 @@ dialog input {
   let savedTheme = null;
   try { savedTheme = localStorage.getItem("gorunur-ses-tema"); } catch (_) {}
   setTheme(savedTheme || "light");
+
+  function savedValue(key, fallback) {
+    try { return localStorage.getItem("gs-" + key) || fallback; } catch (_) { return fallback; }
+  }
+  el.lang.value = savedValue("lang", "tr-TR");
+  el.mathMode.checked = savedValue("math", "0") === "1";
+  el.lang.addEventListener("change", () => {
+    try { localStorage.setItem("gs-lang", el.lang.value); } catch (_) {}
+    rec = null;
+    if (listening) {
+      stop();
+      status("Dil değişti. Devam etmek için mikrofona dokunun.");
+    }
+  });
+  el.mathMode.addEventListener("change", () => {
+    try { localStorage.setItem("gs-math", el.mathMode.checked ? "1" : "0"); } catch (_) {}
+  });
 
   function savedLook(attr, fallback) {
     try { return localStorage.getItem("gs-" + attr) || fallback; } catch (_) { return fallback; }
