@@ -2,7 +2,9 @@ import { getStore } from "@netlify/blobs";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_PATTERN = /^[A-Z2-9]{6}$/;
+const PID_PATTERN = /^[a-z0-9]{4,16}$/;
 const ROOM_LIFETIME_MS = 12 * 60 * 60 * 1000;
+const LIVE_TTL_MS = 20000;
 const TEXT_LIMIT = 400;
 const STORE_NAME = "gorunur-ses-rooms";
 const PULL_LIMIT = 100;
@@ -93,8 +95,28 @@ export default async function handler(req) {
     return jsonResponse({ ok: true });
   }
 
+  if (action === "live") {
+    if (req.method !== "POST") {
+      return jsonResponse({ error: "POST gerekli" }, 405);
+    }
+    let body = null;
+    try {
+      body = await req.json();
+    } catch (err) {
+      return jsonResponse({ error: "Geçersiz istek" }, 400);
+    }
+    const pid = String((body && body.pid) || "");
+    if (!PID_PATTERN.test(pid)) {
+      return jsonResponse({ error: "Geçersiz cihaz kimliği" }, 400);
+    }
+    const text = cleanText(body && body.text);
+    await store.setJSON(code + "/l/" + pid, { ts: Date.now(), pid: pid, text: text });
+    return jsonResponse({ ok: true });
+  }
+
   if (action === "pull") {
     const after = Number(url.searchParams.get("after") || 0) || 0;
+
     const listing = await store.list({ prefix: code + "/m/" });
     const allKeys = listing.blobs.map(function (blob) { return blob.key; });
     const newerKeys = allKeys.filter(function (k) { return timestampFromKey(k) > after; });
@@ -104,7 +126,18 @@ export default async function handler(req) {
       return store.get(k, { type: "json" });
     }));
     const items = fetched.filter(Boolean);
-    return jsonResponse({ items: items });
+
+    const liveListing = await store.list({ prefix: code + "/l/" });
+    const liveKeys = liveListing.blobs.map(function (blob) { return blob.key; });
+    const liveFetched = await Promise.all(liveKeys.map(function (k) {
+      return store.get(k, { type: "json" });
+    }));
+    const now = Date.now();
+    const live = liveFetched
+      .filter(function (entry) { return entry && entry.text && now - entry.ts < LIVE_TTL_MS; })
+      .map(function (entry) { return { pid: entry.pid, text: entry.text }; });
+
+    return jsonResponse({ items: items, live: live });
   }
 
   return jsonResponse({ error: "Bilinmeyen işlem" }, 400);
